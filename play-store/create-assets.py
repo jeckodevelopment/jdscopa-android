@@ -1,6 +1,7 @@
 from pathlib import Path
 import subprocess
 import shutil
+import os
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -65,21 +66,22 @@ def make_feature() -> None:
 def make_screenshots() -> None:
     screenshots = OUT / "screenshots"
     screenshots.mkdir(parents=True, exist_ok=True)
-    chromium = shutil.which("chromium")
+    chromium = os.environ.get("CHROME_BIN") or next((shutil.which(name) for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome") if shutil.which(name)), None)
     if not chromium:
-        return
+        raise RuntimeError("Chrome or Chromium is required to capture the Play listing screens.")
     html = (ROOT / "app/src/main/assets/index.html").resolve().as_uri()
     for name, query in [("01-home", ""), ("02-gameplay", "?preview=game")]:
         destination = screenshots / f"{name}-1080x1920.png"
         try:
             subprocess.run([
                 chromium,
-                "--headless",
+                "--headless=new",
+                "--disable-dev-shm-usage",
                 "--no-sandbox",
                 "--disable-gpu",
                 "--hide-scrollbars",
-                "--force-device-scale-factor=1",
-                "--window-size=1080,1920",
+                "--force-device-scale-factor=3",
+                "--window-size=360,640",
                 f"--screenshot={destination}",
                 f"{html}{query}",
             ], check=True)
