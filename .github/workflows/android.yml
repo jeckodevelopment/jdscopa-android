@@ -41,6 +41,7 @@ jobs:
       - name: Install Chrome
         id: chrome
         uses: browser-actions/setup-chrome@v1
+      # Render the app's bundled WebView UI directly; avoid flaky emulator startup.
       - name: Capture Play Store screenshots
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
