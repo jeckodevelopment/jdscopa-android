@@ -80,8 +80,8 @@ def make_screenshots() -> None:
                 "--no-sandbox",
                 "--disable-gpu",
                 "--hide-scrollbars",
-                "--force-device-scale-factor=1",
-                "--window-size=1080,1920",
+                "--force-device-scale-factor=3",
+                "--window-size=360,640",
                 f"--screenshot={destination}",
                 f"{html}{query}",
             ], check=True)
