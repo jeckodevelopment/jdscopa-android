@@ -64,5 +64,6 @@ if(preview==='game'){
  do{game=ScopaEngine.create({difficulty:'standard',target:11},random)}while(game.turn!==0);
  save();setScreen('game');
 }else if(preview==='rules'){renderHome();openModal('rules')}
+else if(preview==='setup'){renderHome();openModal('setup')}
 else{renderHome()}
 </script></body></html>

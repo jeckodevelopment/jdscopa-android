@@ -90,12 +90,12 @@ def make_screenshots() -> None:
     if not chromium:
         raise RuntimeError("Chrome or Chromium is required to capture the Play listing screens.")
     html = (ROOT / "app/src/main/assets/index.html").resolve().as_uri()
-    for name, query in [("01-home", ""), ("02-gameplay", "?preview=game")]:
+    for name, query in [("01-home", ""), ("02-gameplay", "?preview=game"), ("03-rules", "?preview=rules"), ("04-new-game", "?preview=setup")]:
         destination = screenshots / f"{name}-1080x1920.png"
         try:
             subprocess.run([
                 chromium, "--headless=new", "--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu",
-                "--hide-scrollbars", "--force-device-scale-factor=3", "--window-size=360,640",
+                "--hide-scrollbars", "--incognito", "--force-device-scale-factor=3", "--window-size=360,640",
                 f"--screenshot={destination}", f"{html}{query}",
             ], check=True)
         except (OSError, subprocess.CalledProcessError):
