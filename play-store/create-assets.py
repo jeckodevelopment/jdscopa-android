@@ -3,10 +3,11 @@ import subprocess
 import shutil
 import os
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parent
+CARD_DIR = ROOT / "app/src/main/assets/cards"
 GREEN = (28, 80, 64)
 GOLD = (223, 197, 140)
 PAPER = (243, 240, 231)
@@ -23,44 +24,63 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default(size=size)
 
 
+def cover(path: Path, size: tuple[int, int]) -> Image.Image:
+    image = Image.open(path).convert("RGB")
+    width, height = size
+    scale = max(width / image.width, height / image.height)
+    image = image.resize((round(image.width * scale), round(image.height * scale)), Image.Resampling.LANCZOS)
+    left = (image.width - width) // 2
+    top = (image.height - height) // 2
+    return image.crop((left, top, left + width, top + height)).convert("RGBA")
+
+
+def paste_card(canvas: Image.Image, card_id: str, center: tuple[int, int], width: int, angle: float,
+               shadow_alpha: int = 120, blur: int = 20, shadow_y: int = 12) -> None:
+    card = Image.open(CARD_DIR / f"{card_id}.png").convert("RGBA")
+    height = round(width * card.height / card.width)
+    card = card.resize((width, height), Image.Resampling.LANCZOS)
+    card = card.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    x = round(center[0] - card.width / 2)
+    y = round(center[1] - card.height / 2)
+    shadow = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    shadow.putalpha(card.getchannel("A").point(lambda alpha: round(alpha * shadow_alpha / 255)))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(blur))
+    canvas.alpha_composite(shadow, (x, y + shadow_y))
+    canvas.alpha_composite(card, (x, y))
+
+
 def make_icon() -> None:
-    image = Image.new("RGBA", (512, 512), GREEN)
-    draw = ImageDraw.Draw(image)
-    draw.ellipse((54, 54, 458, 458), outline=GOLD, width=8)
-    typeface = font("LiberationSerif-Italic", 216)
-    bounds = draw.textbbox((0, 0), "JD", font=typeface)
-    draw.text(((512 - (bounds[2] - bounds[0])) / 2, 119 - bounds[1]), "JD", fill=PAPER, font=typeface)
-    image.save(OUT / "icon-512.png")
+    image = cover(OUT / "assets/icon-felt.jpg", (1024, 1024))
+    draw = ImageDraw.Draw(image, "RGBA")
+    draw.ellipse((70, 70, 954, 954), outline=(216, 184, 111, 170), width=7)
+    paste_card(image, "coppe-1", (338, 537), 350, 15)
+    paste_card(image, "spade-1", (686, 537), 350, -15)
+    paste_card(image, "denari-7", (512, 519), 390, 0, shadow_alpha=135, blur=22, shadow_y=12)
+    image.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS).save(OUT / "icon-512.png", optimize=True)
 
 
 def make_feature() -> None:
-    width, height = 1024, 500
-    image = Image.new("RGB", (width, height))
-    pixels = image.load()
-    for y in range(height):
-        for x in range(width):
-            t = (x / width * 0.53 + y / height * 0.47)
-            pixels[x, y] = tuple(round(GREEN[c] * (1 - 0.2 * t) + (14, 56, 45)[c] * 0.2 * t) for c in range(3))
-
-    cards = ["denari-7", "coppe-1", "spade-10", "bastoni-7"]
-    angles = [-15, -5, 6, 16]
-    positions = [(66, 122), (132, 104), (204, 104), (274, 122)]
-    for card_id, angle, (x, y) in zip(cards, angles, positions):
-        card = Image.open(ROOT / "app/src/main/assets/cards" / f"{card_id}.png").convert("RGBA")
-        card.thumbnail((150, 236), Image.Resampling.LANCZOS)
-        card = card.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
-        image.paste(card, (x, y), card)
-
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((514, 85, 516, 415), radius=1, fill=GOLD)
-    heading = font("LiberationSerif-Regular", 78)
-    italic = font("LiberationSerif-Italic", 35)
-    small = font("DejaVuSans-Bold", 15)
-    draw.text((560, 128), "JD SCOPA", fill=PAPER, font=heading)
-    draw.text((563, 239), "Una bella mano", fill=GOLD, font=italic)
-    draw.text((565, 318), "SCOPA CLASSICA · 1 CONTRO 1", fill=(209, 219, 196), font=small)
-    draw.text((565, 358), "Quaranta carte. Una bella partita.", fill=(209, 219, 196), font=small)
-    image.save(OUT / "feature-graphic-1024x500.jpg", quality=90, optimize=True, progressive=True)
+    image = cover(OUT / "assets/feature-felt.jpg", (2048, 1000))
+    paste_card(image, "coppe-1", (329, 512), 425, 14, shadow_alpha=125, blur=24, shadow_y=14)
+    paste_card(image, "spade-1", (801, 512), 425, -14, shadow_alpha=125, blur=24, shadow_y=14)
+    paste_card(image, "denari-7", (563, 496), 455, 0, shadow_alpha=155, blur=28, shadow_y=16)
+    veil = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    veil_draw = ImageDraw.Draw(veil)
+    for x in range(500):
+        alpha = round(8 + 30 * x / 499)
+        veil_draw.line((1110 + x, 0, 1110 + x, 1000), fill=(5, 25, 18, alpha), width=1)
+    image = Image.alpha_composite(image, veil)
+    draw = ImageDraw.Draw(image, "RGBA")
+    draw.line((1165, 146, 1165, 846), fill=(220, 187, 115, 225), width=4)
+    draw.text((1230, 190), "JD", font=font("DejaVuSans-Bold", 46), fill=(*PAPER, 255))
+    draw.text((1225, 235), "Scopa", font=font("LiberationSerif-Italic", 145), fill=(*PAPER, 255))
+    draw.line((1232, 420, 1870, 420), fill=(220, 187, 115, 210), width=3)
+    draw.text((1232, 471), "LA SCOPA CLASSICA", font=font("DejaVuSans-Bold", 34), fill=(229, 196, 122, 255))
+    draw.text((1232, 570), "Sfida il computer.", font=font("DejaVuSans", 53), fill=(*PAPER, 255))
+    draw.text((1232, 690), "40 CARTE  ·  PARTITE IMMEDIATE", font=font("DejaVuSans-Bold", 25), fill=(223, 226, 210, 245))
+    image = image.convert("RGB").resize((1024, 500), Image.Resampling.LANCZOS)
+    image.save(OUT / "feature-graphic-1024x500.png", optimize=True)
+    image.save(OUT / "feature-graphic-1024x500.jpg", quality=94, optimize=True, progressive=True)
 
 
 def make_screenshots() -> None:
@@ -70,20 +90,13 @@ def make_screenshots() -> None:
     if not chromium:
         raise RuntimeError("Chrome or Chromium is required to capture the Play listing screens.")
     html = (ROOT / "app/src/main/assets/index.html").resolve().as_uri()
-    for name, query in [("01-home", ""), ("02-gameplay", "?preview=game")]:
+    for name, query in [("01-home", ""), ("02-gameplay", "?preview=game"), ("03-rules", "?preview=rules"), ("04-new-game", "?preview=setup")]:
         destination = screenshots / f"{name}-1080x1920.png"
         try:
             subprocess.run([
-                chromium,
-                "--headless=new",
-                "--disable-dev-shm-usage",
-                "--no-sandbox",
-                "--disable-gpu",
-                "--hide-scrollbars",
-                "--force-device-scale-factor=3",
-                "--window-size=360,640",
-                f"--screenshot={destination}",
-                f"{html}{query}",
+                chromium, "--headless=new", "--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu",
+                "--hide-scrollbars", "--incognito", "--force-device-scale-factor=3", "--window-size=360,640",
+                f"--screenshot={destination}", f"{html}{query}",
             ], check=True)
         except (OSError, subprocess.CalledProcessError):
             print("A Chromium browser is required to capture the Play listing screens.")
@@ -98,5 +111,5 @@ if __name__ == "__main__":
     for density, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
         destination = ROOT / "app/src/main/res" / f"mipmap-{density}" / "ic_launcher.png"
         destination.parent.mkdir(parents=True, exist_ok=True)
-        icon.resize((size, size), Image.Resampling.LANCZOS).save(destination)
+        icon.resize((size, size), Image.Resampling.LANCZOS).save(destination, optimize=True)
     make_screenshots()
